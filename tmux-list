@@ -29,6 +29,11 @@ if [ -z "$any_flag" ]; then
     show_status=1
 fi
 
+if ! tmux info &>/dev/null; then
+    echo "tmux server not running" >&2
+    exit 0
+fi
+
 sessions=$(tmux ls -F '#{session_name}|#{session_windows}w|#{?session_attached,attached,detached}|#{session_created}' 2>/dev/null)
 
 if [ -z "$sessions" ]; then
