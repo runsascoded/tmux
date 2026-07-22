@@ -2,6 +2,27 @@
 
 Prefix: `C-Space`
 
+## Setup on a new machine
+
+This repo lives at `~/.config/tmux`. tmux ≥3.1 auto-reads `~/.config/tmux/tmux.conf`; no `~/.tmux.conf` symlink is needed.
+
+1. **`~/.rc`** — clone [`runsascoded/.rc`] (with submodules) and source it from `~/.bashrc`. `~/.rc/.rc` sources `~/.config/tmux/.tmux-rc` (defines `tma`/`tmk`/`tml`/etc.) and prepends `~/.config/tmux` to `PATH` (so `tmux-list`, `tms-stack`, `tmux-break-out` resolve). Without this, nothing here works.
+2. **TPM (Tmux Plugin Manager)** — the `plugins/` dir is intentionally untracked; install once:
+   ```bash
+   git clone https://github.com/tmux-plugins/tpm ~/.config/tmux/plugins/tpm
+   ```
+   Then start tmux and hit `prefix + I` (capital) to install the plugins declared in `tmux.conf` (`tmux-resurrect`, `tmux-continuum`). Skip this and continuum/resurrect silently no-op — the rest of the config still works, you just lose auto-save/restore.
+3. **`fzf` (optional but recommended)** — `prefix + a`, `prefix + w`, and `prefix + X` shell out to `fzf`. On Ubuntu: `apt install fzf`. Without it those bindings fail; core tmux is unaffected.
+
+Verify:
+```bash
+type tml tmk tms-stack   # alias / function / PATH resolution
+tmux kill-server         # if an old server is running with stale config
+tmux                     # fresh start; prefix + I inside to install plugins
+```
+
+[`runsascoded/.rc`]: https://github.com/runsascoded/.rc
+
 ## Hotkeys (prefix required)
 
 ### Navigation
@@ -81,7 +102,7 @@ Prefix: `C-Space`
 | `tma <session>` | attach to session |
 | `tmc <session>` | attach or create session |
 | `tmn <name>` | new session |
-| `tmk <session ...>` | kill session(s) |
+| `tmk [session ...]` | kill session(s) — no args: kill current session |
 | `tmkw <sess:win ...>` | kill window(s) |
 | `tmka` | kill all detached sessions |
 | `tms <session>` | switch to session (from within tmux) |
