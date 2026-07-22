@@ -1,34 +1,26 @@
 #!/usr/bin/env bash
-# Create a project stack (tmux session/window with 2-3 panes).
+# Create a project stack: a tmux window with 2 panes — claude (top ~70%) + shell (bottom ~30%).
 #
 # Default: creates a NEW session (1-window-per-session workflow).
 # Use -w to add a window to the current session instead.
 #
 # Usage:
 #   tms-stack [opts] [path] [name]
-#   tms-stack -d [path] [name]       # 3-pane stack (claude + shell + dev server)
-#   tms-stack -D CMD [path] [name]   # 3-pane stack with custom dev command
 #   tms-stack -w [path] [name]       # add window to current session (not new session)
 #
 # path defaults to $PWD. name defaults to the directory basename.
 
 set -euo pipefail
 
-dev=false
-no_dev=false
-dev_cmd="npm run dev"
 claude_args=""
 add_to_session=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -2) no_dev=true; shift ;;
-        -d) dev=true; shift ;;
-        -D) dev=true; dev_cmd="$2"; shift 2 ;;
         -c) claude_args="$2"; shift 2 ;;
         -w) add_to_session=true; shift ;;
         -h|--help)
-            echo "Usage: tms-stack [-d] [-D CMD] [-c CLAUDE_ARGS] [-w] [path] [name]"
+            echo "Usage: tms-stack [-c CLAUDE_ARGS] [-w] [path] [name]"
             echo "  -w  Add window to current session (default: create new session)"
             exit 0
             ;;
@@ -41,29 +33,10 @@ path="$(cd "$path" 2>/dev/null && pwd || echo "$path")"
 name="${2:-$(basename "$path" | tr '.' '_')}"
 
 # Auto-detect project type if not explicitly set
-web_subdir=""
 if [ -z "$claude_args" ]; then
     claude_args="-c"
-    if [ -f "$path/package.json" ]; then
+    if [ -f "$path/package.json" ] || [ -f "$path/www/package.json" ] || [ -f "$path/site/package.json" ]; then
         claude_args="-c --chrome"
-        if ! $dev && ! $no_dev; then
-            dev=true
-            dev_cmd="npm run dev"
-        fi
-    elif [ -f "$path/www/package.json" ]; then
-        claude_args="-c --chrome"
-        web_subdir="www"
-        if ! $dev && ! $no_dev; then
-            dev=true
-            dev_cmd="cd www && npm run dev"
-        fi
-    elif [ -f "$path/site/package.json" ]; then
-        claude_args="-c --chrome"
-        web_subdir="site"
-        if ! $dev && ! $no_dev; then
-            dev=true
-            dev_cmd="cd site && npm run dev"
-        fi
     fi
 fi
 claude_cmd="claude $claude_args"
@@ -100,21 +73,11 @@ else
     attach_after=true
 fi
 
-if $dev; then
-    # 3-pane stack: claude (top 50%) | shell (25%) | dev (25%)
-    tmux new-window -t "=$session" -n "$name" -c "$path" \; \
-        split-window -v -c "$path" -l 50% \; \
-        split-window -v -c "$path" -l 50% \; \
-        send-keys -t "{top}" "$claude_cmd" Enter \; \
-        send-keys -t "{bottom}" "$dev_cmd" Enter \; \
-        select-pane -t "{top}"
-else
-    # 2-pane stack: claude (top 70%) | shell (bottom 30%)
-    tmux new-window -t "=$session" -n "$name" -c "$path" \; \
-        split-window -v -c "$path" -l 30% \; \
-        send-keys -t "{top}" "$claude_cmd" Enter \; \
-        select-pane -t "{top}"
-fi
+# 2-pane stack: claude (top ~70%) | shell (bottom ~30%)
+tmux new-window -t "=$session" -n "$name" -c "$path" \; \
+    split-window -v -c "$path" -l 30% \; \
+    send-keys -t "{top}" "$claude_cmd" Enter \; \
+    select-pane -t "{top}"
 
 # Kill placeholder window from new-session (if we created one)
 if ! $add_to_session && [ -n "${placeholder:-}" ]; then
