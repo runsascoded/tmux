@@ -28,9 +28,17 @@ tmc() {
 alias tm='tmux'
 alias tml='tmux-list'            # tml [pattern]
 alias tmlw='tmux-list-windows'   # tmlw [pattern ...]
-# tmk <session ...> - kill one or more sessions
+# tmk [session ...] - kill one or more sessions (no args: kill current session)
 tmk() {
-    for s in "$@"; do tmux kill-session -t "$s" && echo "killed session: $s"; done
+    if [ $# -eq 0 ]; then
+        local s
+        s=$(tmux display-message -p '#{session_name}' 2>/dev/null) || {
+            echo "tmk: not in a tmux session" >&2; return 1
+        }
+        tmux kill-session -t "$s" && echo "killed session: $s"
+    else
+        for s in "$@"; do tmux kill-session -t "$s" && echo "killed session: $s"; done
+    fi
 }
 # tmkw <session:window ...> - kill one or more windows
 tmkw() {
