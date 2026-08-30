@@ -81,6 +81,7 @@ tmux                     # fresh start; prefix + I inside to install plugins
 | Key | Action |
 |-----|--------|
 | `r` | reload config |
+| `y` | copy last command's prompt line + output to clipboard |
 | `C-k` | clear pane + history |
 | `S` | toggle synchronized panes |
 | `=` | equalize panes |
