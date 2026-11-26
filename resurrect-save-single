@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Single-flight wrapper around tmux-resurrect's `save.sh`, installed as
+# `@resurrect-save-script-path` (which tmux-continuum invokes every status refresh
+# once its interval has passed).
+#
+# Continuum's own lock expires after 100-200s, and it only records the last-save
+# timestamp if `tmux set` succeeds. With ~160 panes the `ps` command strategy runs
+# one full `ps` per pane, so under load a save outlives that lock and tmux calls start
+# failing; every refresh then launches another save, and they pile up (100+
+# concurrent saves, load avg in the hundreds). This lock is held for the whole save,
+# and a stale one (holder PID dead) is reclaimed.
+
+save="$HOME/.config/tmux/plugins/tmux-resurrect/scripts/save.sh"
+lock="${TMPDIR:-/tmp}/tmux-resurrect-save.lock"
+
+if ! mkdir "$lock" 2>/dev/null; then
+	holder=$(cat "$lock/pid" 2>/dev/null)
+	if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+		exit 0
+	fi
+	rm -rf "$lock"
+	mkdir "$lock" 2>/dev/null || exit 0
+fi
+echo $$ > "$lock/pid"
+trap 'rm -rf "$lock"' EXIT
+
+"$save" "$@"
