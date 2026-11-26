@@ -29,17 +29,28 @@ while [[ $# -gt 0 ]]; do
 done
 
 path="${1:-$PWD}"
-path="$(cd "$path" 2>/dev/null && pwd || echo "$path")"
+mkdir -p "$path"
+path="$(cd "$path" && pwd)"
 name="${2:-$(basename "$path" | tr '.' '_')}"
 
-# Auto-detect project type if not explicitly set
+# Auto-detect project type if not explicitly set. Default is `claude -c`
+# (continue most recent session for this dir), but only if there's actually
+# prior history — otherwise `-c` errors and leaves an empty top pane. The
+# project-slug convention under ~/.claude/projects is: path with `/` and `.`
+# both mapped to `-` (so /Users/ryan/.config/tmux -> -Users-ryan--config-tmux).
 if [ -z "$claude_args" ]; then
-    claude_args="-c"
+    slug="${path//\//-}"
+    slug="${slug//./-}"
+    if compgen -G "$HOME/.claude/projects/$slug/*.jsonl" >/dev/null; then
+        claude_args="-c"
+    else
+        claude_args=""
+    fi
     if [ -f "$path/package.json" ] || [ -f "$path/www/package.json" ] || [ -f "$path/site/package.json" ]; then
-        claude_args="-c --chrome"
+        claude_args="$claude_args --chrome"
     fi
 fi
-claude_cmd="claude $claude_args"
+claude_cmd="claude${claude_args:+ $claude_args}"
 
 if $add_to_session; then
     # -w mode: add window to current session
