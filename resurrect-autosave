@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Periodic tmux-resurrect save, replacing tmux-continuum's auto-save trigger.
+#
+# Continuum checks for a due save from a `#()` job in `status-right`. tmux re-runs a
+# `#()` job on any status redraw (up to once a second per client), not once per
+# `status-interval`, so with ~18 attached clients and constantly redrawing Claude panes
+# that check ran ~25 times/s, each spawning bash, `tmux -V` and several `tmux
+# show-option`s. That churn kept the (single-threaded) tmux server too busy to finish
+# a save.
+#
+# Started from tmux.conf via `run -b` with the server PID; one instance per server
+# (later launches, e.g. on config reload, exit), and it exits once that server is gone.
+# Interval comes from `@continuum-save-interval` (minutes; 0 disables), read each cycle.
+
+server_pid="${1:?usage: resurrect-autosave <tmux server pid>}"
+save="$HOME/.config/tmux/resurrect-save-single"
+lock="${TMPDIR:-/tmp}/tmux-resurrect-autosave-$server_pid.lock"
+
+if ! mkdir "$lock" 2>/dev/null; then
+	holder=$(cat "$lock/pid" 2>/dev/null)
+	if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+		exit 0
+	fi
+	rm -rf "$lock"
+	mkdir "$lock" 2>/dev/null || exit 0
+fi
+echo $$ > "$lock/pid"
+trap 'rm -rf "$lock"' EXIT
+
+elapsed=0
+while kill -0 "$server_pid" 2>/dev/null; do
+	sleep 60
+	elapsed=$((elapsed + 1))
+	interval=$(tmux show -gqv @continuum-save-interval 2>/dev/null)
+	[[ "$interval" =~ ^[0-9]+$ ]] || interval=15
+	if [ "$interval" -gt 0 ] && [ "$elapsed" -ge "$interval" ]; then
+		"$save" quiet >/dev/null 2>&1
+		tmux set -g @continuum-save-last-timestamp "$(date +%s)" 2>/dev/null
+		elapsed=0
+	fi
+done

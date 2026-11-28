@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Single-flight wrapper around tmux-resurrect's `save.sh`, installed as
-# `@resurrect-save-script-path` (which tmux-continuum invokes every status refresh
-# once its interval has passed).
+# Single-flight wrapper around tmux-resurrect's `save.sh`. `resurrect-autosave` calls
+# it on a timer, and it's installed as `@resurrect-save-script-path`, the path
+# tmux-continuum's own trigger launches.
 #
 # Continuum's own lock expires after 100-200s, and it only records the last-save
 # timestamp if `tmux set` succeeds. With ~160 panes the `ps` command strategy runs
