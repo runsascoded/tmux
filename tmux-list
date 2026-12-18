@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # List tmux sessions with formatting
-# Usage: tmux-list [-w] [-t] [-s] [pattern ...]
+# Usage: tmux-list [-w] [-t] [-s] [-i] [-o] [pattern ...]
 #   -w  Show window names (comma-delimited)
 #   -t  Show creation time
 #   -s  Show attached/detached status
-#   Default (no flags): show all columns
+#   -i  Show idle time: since the last keypress in, or attach to, the session
+#       (tmux's `session_activity`; pane output doesn't count)
+#   -o  Order by idle time, most idle first
+#   Default (no column flags): show all columns
 
 show_windows=""
 show_time=""
 show_status=""
+show_idle=""
+order_idle=""
 any_flag=""
 patterns=()
 
@@ -17,7 +22,9 @@ while [[ $# -gt 0 ]]; do
         -w) show_windows=1; any_flag=1; shift ;;
         -t) show_time=1; any_flag=1; shift ;;
         -s) show_status=1; any_flag=1; shift ;;
-        -*) echo "Usage: tmux-list [-w] [-t] [-s] [pattern ...]" >&2; exit 1 ;;
+        -i) show_idle=1; any_flag=1; shift ;;
+        -o) order_idle=1; shift ;;
+        -*) echo "Usage: tmux-list [-w] [-t] [-s] [-i] [-o] [pattern ...]" >&2; exit 1 ;;
         *)  patterns+=("$1"); shift ;;
     esac
 done
@@ -27,9 +34,21 @@ if [ -z "$any_flag" ]; then
     show_windows=1
     show_time=1
     show_status=1
+    show_idle=1
 fi
 
-if ! sessions=$(tmux ls -F '#{session_name}|#{session_windows}w|#{?session_attached,attached,detached}|#{session_created}' 2>/dev/null); then
+# Compact duration, e.g. `3d4h`, `5h12m`, `7m`, `<1m`
+dur() {
+    local s=$1 d h m
+    d=$((s / 86400)); h=$((s % 86400 / 3600)); m=$((s % 3600 / 60))
+    if [ "$d" -gt 0 ]; then echo "${d}d${h}h"
+    elif [ "$h" -gt 0 ]; then echo "${h}h${m}m"
+    elif [ "$m" -gt 0 ]; then echo "${m}m"
+    else echo "<1m"
+    fi
+}
+
+if ! sessions=$(tmux ls -F '#{session_name}|#{session_windows}w|#{?session_attached,attached,detached}|#{session_created}|#{session_activity}' 2>/dev/null); then
     echo "tmux server not running" >&2
     exit 0
 fi
@@ -39,7 +58,12 @@ if [ -z "$sessions" ]; then
     exit 0
 fi
 
-while IFS='|' read -r name windows status created; do
+if [ -n "$order_idle" ]; then
+    sessions=$(sort -t'|' -k5,5n <<< "$sessions")
+fi
+
+now=$(date +%s)
+while IFS='|' read -r name windows status created activity; do
     # Filter by patterns (OR match)
     if [ ${#patterns[@]} -gt 0 ]; then
         match=0
@@ -53,6 +77,10 @@ while IFS='|' read -r name windows status created; do
 
     if [ -n "$show_status" ]; then
         line="$line  $status"
+    fi
+
+    if [ -n "$show_idle" ]; then
+        line="$line  idle $(printf '%-6s' "$(dur $((now - activity)))")"
     fi
 
     if [ -n "$show_time" ]; then
