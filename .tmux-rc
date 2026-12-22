@@ -1,6 +1,20 @@
 # tmux aliases and helpers
 # Auto-sourced by ~/.rc/.rc
 
+# The tmux server takes its open-file limit from the shell that starts it, and panes take
+# theirs from the server. macOS's default soft limit (256) is about what ~40 clients and
+# ~110 panes use; at the limit, new panes fail ("fork failed: Too many open files") and so
+# do `tmux` calls, which made resurrect record wrong window options.
+_nofile=65536
+_nofile_hard=$(ulimit -Hn)
+if [ "$_nofile_hard" != unlimited ] && [ "$_nofile_hard" -lt "$_nofile" ]; then
+    _nofile=$_nofile_hard
+fi
+if [ "$(ulimit -Sn)" != unlimited ] && [ "$(ulimit -Sn)" -lt "$_nofile" ]; then
+    ulimit -Sn "$_nofile"
+fi
+unset _nofile _nofile_hard
+
 # iTerm2 profile switching (tmux profile passes Page Up/Down through)
 _iterm_profile() {
     printf '\e]1337;SetProfile=%s\a' "${1:-rc}"
