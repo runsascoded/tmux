@@ -14,10 +14,13 @@ set -g set-titles-string '#S'
 ```
 
 ## Context
-- Already applied at runtime (`tmux set -g …` from the `~/.rc/iterm` session), so the live server has it. This spec is only about persisting it in `tmux.conf`.
+- Was applied only at runtime (`tmux set -g …` from the `~/.rc/iterm` session), so the Dec 22 server restart dropped it (`set-titles off`); persisting it in `tmux.conf` fixes that.
 - Clients get the `title` terminal feature from the existing `terminal-features[0] xterm*:…:title`, so tmux emits OSC 0 with the session name; iTerm stores it in the session's `terminalIconName` / `autoName`.
 - Verified: after enabling, every tmux-attached iTerm session's `autoName` equals its tmux session name (checked via the iTerm Python API), and tab titles of the form `hccs - \(currentSession.autoName)` follow pane focus.
 - Side effect: the iTerm window title also becomes the active pane's session name (fine).
 
 ## Verify
 After reloading the config: `tmux show -g set-titles set-titles-string` (one option per `show` call), and confirm iTerm pane titles read `<session> (tmux)`.
+
+## Status
+Done: added above the `pane-border-status` block and re-applied to the live server. After that, all 29 tmux-attached iTerm sessions' names read `<session> (tmux)` (via AppleScript `name of session`).
